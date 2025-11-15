@@ -1,0 +1,7 @@
+tensorflow>=2.16.0
+numpy
+scikit-learn
+fastapi
+uvicorn[standard]
+python-multipart
+seqeval

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Demo NER tiếng Việt</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f7fb;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+    }
+    .container {
+      background: #ffffff;
+      width: 700px;
+      max-width: 95%;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      padding: 24px 28px 28px;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+    }
+    .subtitle {
+      margin: 0 0 16px;
+      color: #6b7280;
+      font-size: 14px;
+    }
+    label {
+      font-size: 14px;
+      font-weight: 500;
+      display: block;
+      margin-bottom: 6px;
+    }
+    textarea {
+      width: 100%;
+      height: 90px;
+      font-size: 15px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    textarea:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.15);
+    }
+    .actions {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    button {
+      border: none;
+      background: #2563eb;
+      color: white;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.25);
+      transition: transform 0.08s, box-shadow 0.08s, background 0.08s;
+    }
+    button:hover {
+      background: #1d4ed8;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(37, 99, 235, 0.3);
+    }
+    button:active {
+      transform: translateY(0);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.2);
+    }
+    .hint {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .result-wrapper {
+      margin-top: 18px;
+    }
+    .result-box {
+      border-radius: 10px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      padding: 12px 14px;
+      min-height: 44px;
+      font-size: 14px;
+    }
+    .result-title {
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+      color: #4b5563;
+    }
+    .token {
+      padding: 2px 6px;
+      margin: 3px 4px 3px 0;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid #e5e7eb;
+      background: white;
+    }
+    .label-pill {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      color: #374151;
+    }
+    /* Màu cho từng label */
+    .B-PER, .I-PER .label-pill {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .B-ORG, .I-ORG .label-pill {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .B-LOC, .I-LOC .label-pill {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .B-MISC, .I-MISC .label-pill {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .status {
+      font-size: 12px;
+      margin-top: 6px;
+      color: #9ca3af;
+    }
+    .status.error {
+      color: #b91c1c;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Demo NER tiếng Việt</h1>
+    <p class="subtitle">BiLSTM-CRF gán nhãn thực thể (PER, ORG, LOC, MISC) cho câu tiếng Việt.</p>
+
+    <label for="inputText">Nhập câu tiếng Việt</label>
+    <textarea id="inputText">Hà My Linh đăng quang Hoa hậu Việt Nam 2023 .</textarea>
+
+    <div class="actions">
+      <button type="button" onclick="callNER()">
+        🔍 Dự đoán NER
+      </button>
+      <span class="hint">API: <code>http://127.0.0.1:8000/predict</code></span>
+    </div>
+
+    <div class="result-wrapper">
+      <div class="result-title">Kết quả:</div>
+      <div class="result-box" id="result">Chưa có kết quả. Hãy bấm "Dự đoán NER".</div>
+      <div id="status" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    async function callNER() {
+      const text = document.getElementById("inputText").value.trim();
+      const resultDiv = document.getElementById("result");
+      const statusDiv = document.getElementById("status");
+
+      if (!text) {
+        resultDiv.innerHTML = "Vui lòng nhập câu.";
+        statusDiv.textContent = "";
+        return;
+      }
+
+      resultDiv.innerHTML = "Đang gửi request đến API...";
+      statusDiv.textContent = "";
+
+      try {
+        const res = await fetch("http://127.0.0.1:8000/predict", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ text }),
+        });
+
+        if (!res.ok) {
+          resultDiv.innerHTML = "Lỗi API: " + res.status;
+          statusDiv.textContent = "";
+          statusDiv.className = "status error";
+          return;
+        }
+
+        const data = await res.json(); // { tokens: [ {token, label}, ... ] }
+
+        if (!data.tokens || data.tokens.length === 0) {
+          resultDiv.innerHTML = "Không có token nào.";
+          statusDiv.textContent = "";
+          return;
+        }
+
+        let html = "";
+        data.tokens.forEach(t => {
+          html += `
+            <span class="token">
+              <span>${t.token}</span>
+              <span class="label-pill">${t.label}</span>
+            </span>
+          `;
+        });
+
+        resultDiv.innerHTML = html;
+        statusDiv.textContent = `Số token: ${data.tokens.length}`;
+        statusDiv.className = "status";
+      } catch (err) {
+        console.error(err);
+        resultDiv.innerHTML = "Có lỗi khi gọi API (kiểm tra server FastAPI).";
+        statusDiv.textContent = "";
+        statusDiv.className = "status error";
+      }
+    }
+  </script>
+</body>
+</html>
